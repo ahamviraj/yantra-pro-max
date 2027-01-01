@@ -16,6 +16,7 @@ data class CompletionResult(
 
 class SuggestionEngine(
     private val specs: Map<String, CommandCompletionSpec>,
+    private val extraSpecsProvider: () -> Map<String, CommandCompletionSpec> = { emptyMap() },
 ) {
     fun complete(
         input: CompletionInput,
@@ -72,7 +73,7 @@ class SuggestionEngine(
         }
 
         val effectiveCommand = firstToken?.let { aliases[it.text] ?: it.text.lowercase() } ?: return results
-        val spec = specs[effectiveCommand] ?: return results
+        val spec = specs[effectiveCommand] ?: extraSpecsProvider()[effectiveCommand] ?: return results
 
         val argumentTokens = tokenized.tokens.drop(1)
         val activeToken = if (tokenized.hasTrailingWhitespace) null else argumentTokens.lastOrNull()

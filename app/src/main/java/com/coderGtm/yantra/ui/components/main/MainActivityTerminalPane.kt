@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import com.coderGtm.yantra.plugins.model.PluginExtensionType
+import com.coderGtm.yantra.plugins.widgets.WidgetHostView
 import com.coderGtm.yantra.ui.components.ModernChatBubble
 import com.coderGtm.yantra.ui.screens.main.MainActivityUiRefs
 import com.coderGtm.yantra.ui.screens.main.MainTerminalOutputItem
@@ -119,6 +121,15 @@ internal fun MainActivityTerminalPane(
                 }
             },
     ) {
+        val headerWidgets = uiRefs.pluginRegistry
+            ?.extensionsOf(PluginExtensionType.WIDGET, onlyEnabled = true)
+            ?.filter { it.second.slot == "cli_header" }
+            .orEmpty()
+        val footerWidgets = uiRefs.pluginRegistry
+            ?.extensionsOf(PluginExtensionType.WIDGET, onlyEnabled = true)
+            ?.filter { it.second.slot == "cli_footer" }
+            .orEmpty()
+
         // The focused text field asks to be brought into view on every keystroke, and LazyColumn
         // answers that with a long animated scroll across the whole output. Returning zero here
         // marks each such request satisfied immediately, so no animation ever starts; the explicit
@@ -130,6 +141,22 @@ internal fun MainActivityTerminalPane(
                     .fillMaxSize()
                     .padding(horizontal = 15.dp, vertical = 15.dp),
             ) {
+            if (headerWidgets.isNotEmpty() && uiRefs.pluginRegistry != null && uiRefs.pluginPermissionGate != null) {
+                items(
+                    items = headerWidgets,
+                    key = { "cli_header:${it.first.id}:${it.second.id}" },
+                ) { (pkg, ext) ->
+                    WidgetHostView(
+                        pluginId = pkg.id,
+                        extensionId = ext.id,
+                        registry = uiRefs.pluginRegistry!!,
+                        permissionGate = uiRefs.pluginPermissionGate!!,
+                        terminalProvider = uiRefs.terminalProvider,
+                        onUnlockRequest = { uiRefs.lockscreenHost?.unlock() },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    )
+                }
+            }
             items(
                 items = uiRefs.terminalOutput.items,
                 key = { it.id },
@@ -148,6 +175,22 @@ internal fun MainActivityTerminalPane(
                     uiRefs = uiRefs,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            if (footerWidgets.isNotEmpty() && uiRefs.pluginRegistry != null && uiRefs.pluginPermissionGate != null) {
+                items(
+                    items = footerWidgets,
+                    key = { "cli_footer:${it.first.id}:${it.second.id}" },
+                ) { (pkg, ext) ->
+                    WidgetHostView(
+                        pluginId = pkg.id,
+                        extensionId = ext.id,
+                        registry = uiRefs.pluginRegistry!!,
+                        permissionGate = uiRefs.pluginPermissionGate!!,
+                        terminalProvider = uiRefs.terminalProvider,
+                        onUnlockRequest = { uiRefs.lockscreenHost?.unlock() },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
             }
             item(key = "bottomSpacer", contentType = "spacer") {
                 Spacer(modifier = Modifier.height(15.dp))

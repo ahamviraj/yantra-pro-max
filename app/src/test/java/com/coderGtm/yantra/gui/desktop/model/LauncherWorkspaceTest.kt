@@ -37,4 +37,27 @@ class LauncherWorkspaceTest {
         val roundTripLayout = workspace.toHomeLayout()
         assertEquals(originalLayout, roundTripLayout)
     }
+
+    @Test
+    fun testWidgetItemRoundTripPreservesSpanAndIds() {
+        val widgetItem = HomeItem(
+            packageName = "widget:clock.pack:clock",
+            column = 1,
+            row = 2,
+            itemType = "widget",
+            widgetPluginId = "clock.pack",
+            widgetExtensionId = "clock",
+            colSpan = 3,
+            rowSpan = 2
+        )
+        val layout = HomeLayout(pages = listOf(HomePage(0, listOf(widgetItem))))
+        val workspace = layout.toLauncherWorkspace()
+        val mapped = workspace.pages[0].items[0] as LauncherItem.Widget
+
+        assertEquals("clock.pack", mapped.pluginId)
+        assertEquals("clock", mapped.extensionId)
+        assertEquals(3, mapped.colSpan)
+        assertEquals(2, mapped.rowSpan)
+        assertEquals(layout, workspace.toHomeLayout())
+    }
 }

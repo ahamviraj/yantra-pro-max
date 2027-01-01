@@ -7,6 +7,8 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.coderGtm.yantra.core.runtime.LauncherRuntime
 import com.coderGtm.yantra.gui.package_manager.GuiPackage
+import com.coderGtm.yantra.plugins.model.PluginPermission
+import com.coderGtm.yantra.plugins.runtime.PluginPermissionGate
 import com.coderGtm.yantra.terminal.Terminal
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,14 +25,22 @@ class YantraWebBridge(
     private val context: Context,
     private val guiPackage: GuiPackage,
     private val terminalProvider: () -> Terminal,
-    private val webViewProvider: () -> WebView?
+    private val webViewProvider: () -> WebView?,
+    private val permissionGate: PluginPermissionGate? = null,
+    private val unlockHandler: (() -> Unit)? = null
 ) {
 
     private val appResolver = YantraAppResolver(context)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private fun permitted(permission: PluginPermission): Boolean {
+        val gate = permissionGate ?: return true
+        return gate.hasPermission(guiPackage.id, permission)
+    }
+
     @JavascriptInterface
     fun appsList(): String {
+        if (!permitted(PluginPermission.APPS_READ)) return "[]"
         val array = JSONArray()
         appResolver.list().forEach { app ->
             array.put(JSONObject().apply {
@@ -43,19 +53,19 @@ class YantraWebBridge(
 
     @JavascriptInterface
     fun appExists(packageName: String): Boolean =
-        appResolver.exists(packageName)
+        if (permitted(PluginPermission.APPS_READ)) appResolver.exists(packageName) else false
 
     @JavascriptInterface
     fun launchApp(packageName: String): Boolean =
-        runUi { appResolver.launch(packageName) }
+        if (permitted(PluginPermission.APPS_LAUNCH)) runUi { appResolver.launch(packageName) } else false
 
     @JavascriptInterface
     fun appInfo(packageName: String): Boolean =
-        runUi { appResolver.info(packageName) }
+        if (permitted(PluginPermission.APPS_LAUNCH)) runUi { appResolver.info(packageName) } else false
 
     @JavascriptInterface
     fun uninstallApp(packageName: String): Boolean =
-        runUi { appResolver.uninstall(packageName) }
+        if (permitted(PluginPermission.APPS_LAUNCH)) runUi { appResolver.uninstall(packageName) } else false
 
     @JavascriptInterface
     fun shellCli() {
@@ -83,8 +93,17 @@ class YantraWebBridge(
 
     @JavascriptInterface
     fun deviceLock() {
+        if (!permitted(PluginPermission.LOCK_CONTROL)) return
         postUi {
             terminalProvider().handleCommand("lock")
+        }
+    }
+
+    @JavascriptInterface
+    fun lockUnlock() {
+        if (!permitted(PluginPermission.LOCK_CONTROL)) return
+        postUi {
+            unlockHandler?.invoke()
         }
     }
 

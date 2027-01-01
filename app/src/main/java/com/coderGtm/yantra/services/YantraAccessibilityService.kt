@@ -8,12 +8,16 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
+import com.coderGtm.yantra.activities.MainActivity
 
 @SuppressLint("AccessibilityPolicy")
 class YantraAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val ACTION_REQUEST_LOCK_SCREEN = "com.coderGtm.yantra.action.REQUEST_LOCK_SCREEN"
+
+        @Volatile
+        var isDeviceLocked: Boolean = false
 
         fun requestLockScreen(context: Context) {
             context.sendBroadcast(
@@ -43,7 +47,23 @@ class YantraAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(accessibilityEvent: AccessibilityEvent) {
-        // Ignore. Don't read any accessibility event.
+        if (!isDeviceLocked) {
+            return
+        }
+        val pkg = accessibilityEvent.packageName?.toString() ?: return
+        if (pkg == "com.android.systemui" &&
+            accessibilityEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        ) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+            } else {
+                performGlobalAction(GLOBAL_ACTION_BACK)
+            }
+            val bringToFront = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            }
+            runCatching { startActivity(bringToFront) }
+        }
     }
 
     private fun performLockScreenAction() {

@@ -39,6 +39,10 @@ object YantraDomProcessor {
                     device: {
                         lock: () => bridge.deviceLock()
                     },
+                    lock: {
+                        lock: () => bridge.deviceLock(),
+                        unlock: () => bridge.lockUnlock && bridge.lockUnlock()
+                    },
                     wallpaper: {
                         get: () => bridge.wallpaperGet()
                     }
@@ -122,6 +126,9 @@ object YantraDomProcessor {
                                 break;
                             case 'lock':
                                 yantra.device.lock();
+                                break;
+                            case 'unlock':
+                                yantra.lock.unlock();
                                 break;
                         }
                     });

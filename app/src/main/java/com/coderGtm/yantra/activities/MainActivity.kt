@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.coderGtm.yantra.activities.main.MainActivityCoordinator
 import com.coderGtm.yantra.gui.package_manager.GuiPackage
 import com.coderGtm.yantra.gui.package_manager.GuiPackageImporter
+import com.coderGtm.yantra.plugins.model.PluginPackage
 import com.coderGtm.yantra.ui.screens.main.MainActivityScreen
 import com.coderGtm.yantra.ui.screens.main.MainActivityUiRefs
 import com.coderGtm.yantra.ui.screens.main.createMainActivityUiRefs
@@ -73,6 +74,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, TerminalG
     override fun onInit(status: Int) = coordinator.onInit(status)
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (uiRefs.lockscreenHost?.handleKeyEvent(event.keyCode, event.action) == true) {
+            return true
+        }
         coordinator.handleKeyEvent(event)
         return super.dispatchKeyEvent(event)
     }
@@ -99,4 +103,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener, TerminalG
     fun registerImportedGuiShell(pkg: GuiPackage) =
         coordinator.registerImportedGuiShell(pkg)
     fun unregisterImportedGuiShell(name: String) = coordinator.unregisterImportedGuiShell(name)
+
+    fun importPluginFolder(callback: (Boolean, String) -> Unit) =
+        coordinator.importPluginFolder(callback)
+    fun importPluginZip(callback: (Boolean, String) -> Unit) =
+        coordinator.importPluginZip(callback)
+    fun registerPluginDesktopShells(pkg: PluginPackage) =
+        coordinator.registerPluginDesktopShells(pkg)
+    fun unregisterPluginDesktopShells(pluginId: String) =
+        coordinator.unregisterPluginDesktopShells(pluginId)
 }

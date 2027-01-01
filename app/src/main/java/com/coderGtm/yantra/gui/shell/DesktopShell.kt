@@ -31,6 +31,10 @@ class DesktopShell(
             state.selectedAppForMenu = null
             return true
         }
+        if (state.isPluginManagerOpen) {
+            state.isPluginManagerOpen = false
+            return true
+        }
         if (state.isSettingsOpen) {
             state.isSettingsOpen = false
             return true

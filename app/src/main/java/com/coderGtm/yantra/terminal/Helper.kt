@@ -129,6 +129,7 @@ fun getAvailableCommands(activity: Activity): Map<String,  Class<out BaseCommand
             "support" to com.coderGtm.yantra.commands.support.Command::class.java,
             "exit" to com.coderGtm.yantra.commands.exit.Command::class.java,
             "shell" to Command::class.java,
+            "plugin" to com.coderGtm.yantra.commands.plugin.Command::class.java,
         )
     }
     else {
@@ -167,6 +168,7 @@ fun getAvailableCommands(activity: Activity): Map<String,  Class<out BaseCommand
             "support" to com.coderGtm.yantra.commands.support.Command::class.java,
             "exit" to com.coderGtm.yantra.commands.exit.Command::class.java,
             "shell" to com.coderGtm.yantra.commands.shell.Command::class.java,
+            "plugin" to com.coderGtm.yantra.commands.plugin.Command::class.java,
         )
     }
 }

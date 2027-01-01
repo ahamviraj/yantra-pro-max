@@ -25,6 +25,8 @@ import com.coderGtm.yantra.activities.MainActivity
 import com.coderGtm.yantra.activities.main.MainActivityBehavior
 import com.coderGtm.yantra.blueprints.BaseCommand
 import com.coderGtm.yantra.blueprints.YantraLauncherDialog
+import com.coderGtm.yantra.plugins.commands.PluginCommandHost
+import com.coderGtm.yantra.plugins.runtime.PluginHostBridge
 import com.coderGtm.yantra.contactsManager
 import com.coderGtm.yantra.findSimilarity
 import com.coderGtm.yantra.getAliases
@@ -98,14 +100,16 @@ class Terminal(
     lateinit var appList: ArrayList<AppBlock>
     lateinit var shortcutList: ArrayList<ShortcutBlock>
     lateinit var aliasList: MutableList<Alias>
+    var pluginCommandHost: PluginCommandHost? = null
 
     val suggestionEngine: SuggestionEngine = SuggestionEngine(
-        buildCommandCompletionSpecs(
+        specs = buildCommandCompletionSpecs(
             getThemes = { terminalPreferenceThemeNames(preferenceObject) },
             getTodoArguments = { buildTodoArguments(preferenceObject) },
             getWeatherFields = { com.coderGtm.yantra.commands.weather.VALID_WEATHER_FIELDS },
             getAppCategories = { com.coderGtm.yantra.commands.list.AppCategories.ALL },
-        ).filterKeys { it in commands }
+        ).filterKeys { it in commands },
+        extraSpecsProvider = { pluginCommandHost?.buildCompletionSpecs().orEmpty() }
     )
 
     fun buildSuggestionState(): TerminalSuggestionState = TerminalSuggestionState(
@@ -113,7 +117,7 @@ class Terminal(
         packageNames = if (this::appList.isInitialized) appList.map { it.packageName } else emptyList(),
         shortcutLabels = if (this::shortcutList.isInitialized) shortcutList.map { it.label } else emptyList(),
         contactNames = contactNames.toList(),
-        commandNames = commands.keys.toList(),
+        commandNames = (commands.keys + pluginCommandHost?.commandNames().orEmpty()).distinct(),
         aliasKeys = if (this::aliasList.isInitialized) aliasList.map { it.key } else emptyList(),
     )
 
@@ -128,11 +132,12 @@ class Terminal(
         suggestionJob?.cancel()
         suggestionJob = suggestionScope.launch {
             delay(75)
-            val snapshotCommands = commands.keys.toSet()
+            val pluginCommands = pluginCommandHost?.commandNames().orEmpty()
+            val snapshotCommands = (commands.keys + pluginCommands).toSet()
             val snapshotAliases = aliasList.associate { it.key to it.value }
             val state = buildSuggestionState()
             val sources = TerminalSuggestionSources(this@Terminal, state)
-            val orderedPrimary = primarySuggestions.filter { !it.isHidden }.map { it.text }
+            val orderedPrimary = (primarySuggestions.filter { !it.isHidden }.map { it.text } + pluginCommands).distinct()
             // Preserve the old "contacts not fetched yet" message for the call command.
             val firstToken = rawInput.trim().split(" ").firstOrNull()
             val effectiveFirst = if (firstToken != null) snapshotAliases[firstToken] ?: firstToken.lowercase() else null
@@ -196,6 +201,15 @@ class Terminal(
                                 message = metadata.description,
                                 positiveButton = activity.getString(R.string.ok),
                             )
+                        } else {
+                            val pluginEntry = result.commandName?.let { pluginCommandHost?.getCommand(it) }
+                            if (pluginEntry != null) {
+                                YantraLauncherDialog(activity).showInfo(
+                                    title = pluginEntry.title,
+                                    message = pluginEntry.description,
+                                    positiveButton = activity.getString(R.string.ok),
+                                )
+                            }
                         }
                     }
                 } else {
@@ -585,16 +599,22 @@ class Terminal(
                 return@handleCommand
             }
         }
-        val commandInstance = getCommandInstance(commandName.toString().lowercase())
+        val lowerName = commandName.toString().lowercase()
+        val commandInstance = getCommandInstance(lowerName)
         if (commandInstance != null) {
             commandInstance.execute(command.trim())
+        }
+        else if (pluginCommandHost?.hasCommand(lowerName) == true) {
+            val hostBridge = createPluginHostBridge()
+            pluginCommandHost?.execute(lowerName, command.trim(), hostBridge)
         }
         else {
             if (command.trim() == "") return
             // find most similar command and recommend
             var maxScore = 0.0
             var matchingName = "help"
-            for (cmd in commands.keys) {
+            val allNames = commands.keys + pluginCommandHost?.commandNames().orEmpty()
+            for (cmd in allNames) {
                 val score = findSimilarity(cmd, commandName)
                 if (score > maxScore) {
                     matchingName = cmd
@@ -602,6 +622,41 @@ class Terminal(
                 }
             }
             output("$commandName is not a recognized command or alias. Did you mean $matchingName?", theme.errorTextColor, null)
+        }
+    }
+
+    private fun createPluginHostBridge(): PluginHostBridge {
+        return object : PluginHostBridge {
+            override fun listApps(): List<Pair<String, String>> =
+                if (this@Terminal::appList.isInitialized) {
+                    appList.map { it.packageName to it.appName }
+                } else emptyList()
+
+            override fun launchApp(packageName: String): Boolean {
+                val intent = activity.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+                intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(intent)
+                return true
+            }
+
+            override fun execCli(command: String) {
+                activity.runOnUiThread { handleCommand(command) }
+            }
+
+            override fun printOutput(text: String, isError: Boolean) {
+                val color = if (isError) theme.errorTextColor else theme.resultTextColor
+                output(text, color, null)
+            }
+
+            override fun lockScreen() {
+                activity.runOnUiThread { handleCommand("lock") }
+            }
+
+            override fun unlockScreen() {
+                activity.runOnUiThread {
+                    (activity as? com.coderGtm.yantra.activities.MainActivity)?.uiRefs?.lockscreenHost?.unlock()
+                }
+            }
         }
     }
 

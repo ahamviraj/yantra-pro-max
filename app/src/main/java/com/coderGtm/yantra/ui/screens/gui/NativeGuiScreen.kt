@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.coderGtm.yantra.activities.MainActivity
 import com.coderGtm.yantra.gui.desktop.controller.HomeLayoutController
 import com.coderGtm.yantra.gui.desktop.repository.HomeRepository
 import com.coderGtm.yantra.gui.web.YantraAppResolver
@@ -32,6 +33,7 @@ import com.coderGtm.yantra.ui.components.gui.interaction.calculateGridDropTarget
 import com.coderGtm.yantra.ui.components.gui.interaction.isSystemLauncherPackage
 import com.coderGtm.yantra.ui.components.gui.interaction.launchLauncherPackage
 import com.coderGtm.yantra.ui.screens.main.MainActivityUiRefs
+import com.coderGtm.yantra.ui.screens.plugins.PluginManagerScreen
 import kotlin.math.roundToInt
 
 @Composable
@@ -63,7 +65,12 @@ internal fun NativeGuiScreen(uiRefs: MainActivityUiRefs) {
             )
             
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                HomeScreen(state = state, controller = controller, modifier = Modifier.fillMaxSize())
+                HomeScreen(
+                    state = state,
+                    controller = controller,
+                    modifier = Modifier.fillMaxSize(),
+                    uiRefs = uiRefs
+                )
             }
         }
 
@@ -137,6 +144,24 @@ internal fun NativeGuiScreen(uiRefs: MainActivityUiRefs) {
                 state = state,
                 onClose = { state.isSettingsOpen = false }
             )
+        }
+
+        if (state.isPluginManagerOpen) {
+            val registry = uiRefs.pluginRegistry
+            val lockHost = uiRefs.lockscreenHost
+            val activity = context as? MainActivity
+            if (registry != null && lockHost != null && activity != null) {
+                PluginManagerScreen(
+                    state = state,
+                    registry = registry,
+                    lockscreenHost = lockHost,
+                    onImportFolder = { cb -> activity.importPluginFolder(cb) },
+                    onImportZip = { cb -> activity.importPluginZip(cb) },
+                    onRegisterDesktop = { pkg -> activity.registerPluginDesktopShells(pkg) },
+                    onUnregisterDesktop = { id -> activity.unregisterPluginDesktopShells(id) },
+                    onClose = { state.isPluginManagerOpen = false }
+                )
+            }
         }
 
         state.draggingPackageName?.let { pkg ->

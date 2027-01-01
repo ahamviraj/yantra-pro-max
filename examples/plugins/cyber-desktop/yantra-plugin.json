@@ -1,0 +1,23 @@
+{
+  "yantra_plugin": 1,
+  "id": "com.yantra.example.desktop",
+  "name": "Cyber Minimal Desktop",
+  "version": "1.0.0",
+  "author": "Yantra Examples",
+  "description": "Sample WebView custom desktop plugin with live clock, app launcher search, and native shell actions.",
+  "permissions": [
+    "apps.read",
+    "apps.launch",
+    "lock.control"
+  ],
+  "extensions": [
+    {
+      "id": "cyber_desktop",
+      "type": "desktop",
+      "title": "Cyber Minimal Desktop",
+      "runtime": "webview",
+      "entry": "index.html",
+      "slot": "fullscreen"
+    }
+  ]
+}

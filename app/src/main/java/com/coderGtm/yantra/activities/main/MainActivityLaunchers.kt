@@ -146,6 +146,17 @@ internal class MainActivityLaunchers(
         importGuiLauncher.launch(null)
     }
 
+    private var importZipCallback: ((Uri?) -> Unit)? = null
+    private val importZipLauncher = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        importZipCallback?.invoke(uri)
+        importZipCallback = null
+    }
+
+    fun importZip(callback: (Uri?) -> Unit) {
+        importZipCallback = callback
+        importZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+    }
+
     private fun copyTempFileToUri(fileName: String, targetUri: android.net.Uri) {
         val sourceFile = File(activity.filesDir, fileName)
         if (!sourceFile.exists()) {

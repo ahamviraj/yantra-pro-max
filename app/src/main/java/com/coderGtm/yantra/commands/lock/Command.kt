@@ -3,6 +3,7 @@ package com.coderGtm.yantra.commands.lock
 import android.graphics.Typeface
 import android.os.Build
 import com.coderGtm.yantra.R
+import com.coderGtm.yantra.activities.MainActivity
 import com.coderGtm.yantra.blueprints.BaseCommand
 import com.coderGtm.yantra.models.CommandMetadata
 import com.coderGtm.yantra.terminal.Terminal
@@ -20,6 +21,16 @@ class Command(terminal: Terminal) : BaseCommand(terminal) {
             output(terminal.activity.getString(R.string.cmd_takes_no_params, metadata.name), terminal.theme.errorTextColor)
             return
         }
+
+        val lockHost = (terminal.activity as? MainActivity)?.uiRefs?.lockscreenHost
+        if (lockHost != null && lockHost.hasCustomLockscreen()) {
+            lockHost.lock()
+            if (!lockHost.systemScreenOffOnLock) {
+                output("✓ Engaged custom lockscreen.", terminal.theme.successTextColor)
+                return
+            }
+        }
+
         output(terminal.activity.getString(R.string.attempting_to_lock_device), terminal.theme.resultTextColor, Typeface.ITALIC)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             // lock by Accessibility service (for Android 9 and above)

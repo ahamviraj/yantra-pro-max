@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.coderGtm.yantra.plugins.lockscreen.LockscreenOverlay
 import com.coderGtm.yantra.ui.components.main.MainActivityBackground
 import com.coderGtm.yantra.ui.components.main.MainActivityGuiHost
 import com.coderGtm.yantra.ui.components.main.MainActivityOverlayControls
@@ -41,6 +42,19 @@ internal fun MainActivityScreen(uiRefs: MainActivityUiRefs) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+        }
+
+        val lockHost = uiRefs.lockscreenHost
+        val registry = uiRefs.pluginRegistry
+        val gate = uiRefs.pluginPermissionGate
+        if (lockHost != null && registry != null && gate != null) {
+            LockscreenOverlay(
+                lockscreenHost = lockHost,
+                registry = registry,
+                permissionGate = gate,
+                terminalProvider = uiRefs.terminalProvider,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

@@ -154,4 +154,20 @@ fun buildCommandCompletionSpecs(
         ),
         autoExecuteAllowed = false,
     ),
+    "plugin" to CommandCompletionSpec(
+        rules = listOf(
+            CompletionRule.Choice {
+                listOf("list", "import", "enable", "disable", "info", "permissions", "grant", "remove", "lock", "widget", "ui")
+            },
+            CompletionRule.Choice { ctx ->
+                when (ctx.arguments.getOrNull(0)?.lowercase()) {
+                    "import" -> listOf("-zip")
+                    "lock" -> listOf("set", "off")
+                    "widget" -> listOf("add")
+                    else -> emptyList()
+                }
+            },
+        ),
+        autoExecuteAllowed = false,
+    ),
 )

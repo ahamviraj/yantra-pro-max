@@ -51,6 +51,14 @@ fun NativeGuiSettingsScreen(
                             onClose()
                         }
                     )
+                    HorizontalDivider()
+                    ButtonSetting(
+                        title = "Plugins & Extensions",
+                        onClick = {
+                            onClose()
+                            state.isPluginManagerOpen = true
+                        }
+                    )
                 }
 
                 SettingsGroup(title = "Home & Dock Layout") {

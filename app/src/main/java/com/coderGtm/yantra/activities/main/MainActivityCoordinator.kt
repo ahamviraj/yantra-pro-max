@@ -1,5 +1,8 @@
 package com.coderGtm.yantra.activities.main
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
@@ -37,6 +40,15 @@ import com.coderGtm.yantra.gui.package_manager.GuiPackageImporter
 import com.coderGtm.yantra.gui.package_manager.GuiPackage
 import com.coderGtm.yantra.core.shell.InterfaceStateStore
 import com.coderGtm.yantra.gui.desktop.repository.HomeRepository
+import com.coderGtm.yantra.plugins.commands.PluginCommandHost
+import com.coderGtm.yantra.plugins.lockscreen.LockStateStore
+import com.coderGtm.yantra.plugins.lockscreen.LockscreenHost
+import com.coderGtm.yantra.plugins.manager.PluginPackageImporter
+import com.coderGtm.yantra.plugins.manager.PluginRegistry
+import com.coderGtm.yantra.plugins.manager.PluginStateStore
+import com.coderGtm.yantra.plugins.model.PluginExtensionType
+import com.coderGtm.yantra.plugins.model.PluginPackage
+import com.coderGtm.yantra.plugins.runtime.PluginPermissionGate
 import com.coderGtm.yantra.ui.screens.gui.NativeGuiState
 import java.util.Timer
 import kotlin.concurrent.schedule
@@ -57,6 +69,20 @@ internal class MainActivityCoordinator(
     private val guiPackageImporter = GuiPackageImporter(activity, guiRegistry)
     private val interfaceStateStore = InterfaceStateStore(activity)
     private val homeRepository = HomeRepository(activity)
+    val pluginStateStore = PluginStateStore(activity)
+    val pluginRegistry = PluginRegistry(activity, pluginStateStore)
+    val pluginPermissionGate = PluginPermissionGate(pluginStateStore)
+    val pluginPackageImporter = PluginPackageImporter(activity, pluginRegistry)
+    val pluginCommandHost = PluginCommandHost(pluginRegistry, pluginPermissionGate)
+    val lockscreenHost = LockscreenHost(LockStateStore(activity), pluginRegistry)
+
+    private val screenLockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF || intent?.action == Intent.ACTION_SCREEN_ON) {
+                lockscreenHost.onDeviceScreenEvent()
+            }
+        }
+    }
     
     val guiContainer = FrameLayout(activity).apply {
         layoutParams = ViewGroup.LayoutParams(
@@ -100,6 +126,13 @@ internal class MainActivityCoordinator(
         
         uiRefs.guiContainer = guiContainer
         uiRefs.nativeGuiState = NativeGuiState(homeRepository.load())
+        uiRefs.pluginRegistry = pluginRegistry
+        uiRefs.pluginPermissionGate = pluginPermissionGate
+        uiRefs.pluginCommandHost = pluginCommandHost
+        uiRefs.lockscreenHost = lockscreenHost
+        uiRefs.pluginPackageImporter = pluginPackageImporter
+        uiRefs.terminalProvider = { terminal }
+        terminal.pluginCommandHost = pluginCommandHost
 
         // Initialize Shell Platform
         LauncherRuntime.shellManager = shellManager
@@ -110,9 +143,22 @@ internal class MainActivityCoordinator(
         val desktopShell = DesktopShell(uiRefs)
         LauncherRuntime.registerShell("gui", desktopShell)
         
-        // Register already imported shells
+        // Register already imported legacy GUI shells and plugin desktop extensions
         guiRegistry.all().forEach { pkg ->
             registerImportedGuiShell(pkg)
+        }
+        pluginRegistry.enabledPlugins().forEach { pkg ->
+            registerPluginDesktopShells(pkg)
+        }
+
+        val screenFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.registerReceiver(screenLockReceiver, screenFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            activity.registerReceiver(screenLockReceiver, screenFilter)
         }
 
         shellManager.onShellChanged = { name, _ ->
@@ -191,6 +237,7 @@ internal class MainActivityCoordinator(
 
     fun onDestroy() {
         LocalBroadcastManager.getInstance(activity).unregisterReceiver(termuxCommandResultReceiver)
+        runCatching { activity.unregisterReceiver(screenLockReceiver) }
         terminal.cancelSuggestionScope()
         LauncherRuntime.destroyAll()
     }
@@ -267,12 +314,73 @@ internal class MainActivityCoordinator(
         val webShell = WebGuiShell(
             guiContainer = guiContainer,
             guiPackage = pkg,
-            terminalProvider = { terminal }
+            terminalProvider = { terminal },
+            permissionGate = pluginPermissionGate,
+            unlockHandler = { lockscreenHost.unlock() }
         )
         LauncherRuntime.registerShell(pkg.id, webShell)
     }
 
     fun unregisterImportedGuiShell(name: String) {
         LauncherRuntime.unregisterShell(name)
+    }
+
+    fun registerPluginDesktopShells(pkg: PluginPackage) {
+        if (!pkg.enabled || pkg.manifest.isLegacyGuiPackage) return
+        val desktopExt = pkg.manifest.extensions.firstOrNull { it.type == PluginExtensionType.DESKTOP }
+            ?: return
+        val adaptedGui = GuiPackage(
+            id = pkg.id,
+            name = pkg.name,
+            version = pkg.version,
+            author = pkg.author,
+            api = "1",
+            entry = desktopExt.entry,
+            stylesheet = "",
+            script = desktopExt.script ?: "",
+            wallpaper = "system",
+            rootDir = pkg.rootDir
+        )
+        registerImportedGuiShell(adaptedGui)
+    }
+
+    fun unregisterPluginDesktopShells(pluginId: String) {
+        LauncherRuntime.unregisterShell(pluginId)
+    }
+
+    fun importPluginFolder(callback: (Boolean, String) -> Unit) {
+        utilActivityLaunchers.importGui { uri ->
+            if (uri == null) {
+                callback(false, "No folder selected.")
+                return@importGui
+            }
+            Thread {
+                val res = pluginPackageImporter.importFolderUri(uri)
+                val msg = if (res.success && res.plugin != null) {
+                    "✓ Imported plugin '${res.plugin.name}' (${res.plugin.id})."
+                } else {
+                    "✗ Import failed: " + res.errors.joinToString("; ")
+                }
+                activity.runOnUiThread { callback(res.success, msg) }
+            }.start()
+        }
+    }
+
+    fun importPluginZip(callback: (Boolean, String) -> Unit) {
+        utilActivityLaunchers.importZip { uri ->
+            if (uri == null) {
+                callback(false, "No archive selected.")
+                return@importZip
+            }
+            Thread {
+                val res = pluginPackageImporter.importZipUri(uri)
+                val msg = if (res.success && res.plugin != null) {
+                    "✓ Imported plugin '${res.plugin.name}' (${res.plugin.id})."
+                } else {
+                    "✗ Import failed: " + res.errors.joinToString("; ")
+                }
+                activity.runOnUiThread { callback(res.success, msg) }
+            }.start()
+        }
     }
 }

@@ -6,7 +6,12 @@ import kotlinx.serialization.Serializable
 data class HomeItem(
     val packageName: String,
     val column: Int,
-    val row: Int
+    val row: Int,
+    val itemType: String = "app",
+    val widgetPluginId: String? = null,
+    val widgetExtensionId: String? = null,
+    val colSpan: Int = 1,
+    val rowSpan: Int = 1
 )
 
 @Serializable

@@ -13,6 +13,7 @@ import com.coderGtm.yantra.core.shell.Shell
 import com.coderGtm.yantra.gui.package_manager.GuiPackage
 import com.coderGtm.yantra.gui.web.YantraDomProcessor
 import com.coderGtm.yantra.gui.web.YantraWebBridge
+import com.coderGtm.yantra.plugins.runtime.PluginPermissionGate
 import com.coderGtm.yantra.terminal.Terminal
 import java.io.File
 
@@ -20,7 +21,9 @@ import java.io.File
 class WebGuiShell(
     private val guiContainer: ViewGroup,
     private val guiPackage: GuiPackage,
-    private val terminalProvider: () -> Terminal
+    private val terminalProvider: () -> Terminal,
+    private val permissionGate: PluginPermissionGate? = null,
+    private val unlockHandler: (() -> Unit)? = null
 ) : Shell {
 
     private var webView: WebView? = null
@@ -66,7 +69,9 @@ class WebGuiShell(
             context = guiContainer.context,
             guiPackage = guiPackage,
             terminalProvider = terminalProvider,
-            webViewProvider = { webView }
+            webViewProvider = { webView },
+            permissionGate = permissionGate,
+            unlockHandler = unlockHandler
         )
 
         view.addJavascriptInterface(bridge, "YantraAndroid")

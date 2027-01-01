@@ -1,0 +1,24 @@
+{
+  "yantra_plugin": 1,
+  "id": "com.yantra.example.lockscreen",
+  "name": "Cyber PIN Lockscreen",
+  "version": "1.0.0",
+  "author": "Yantra Examples",
+  "description": "Sample Compose-template + Lua PIN lockscreen plugin (default PIN: 1234).",
+  "permissions": [
+    "lock.control",
+    "storage"
+  ],
+  "extensions": [
+    {
+      "id": "pin_lock",
+      "type": "lockscreen",
+      "title": "Cyber PIN Lock",
+      "runtime": "compose_template",
+      "entry": "lock.json",
+      "script": "lock.lua",
+      "slot": "fullscreen",
+      "refreshIntervalMs": 1000
+    }
+  ]
+}

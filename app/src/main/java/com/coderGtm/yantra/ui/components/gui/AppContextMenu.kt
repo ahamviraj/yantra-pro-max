@@ -19,6 +19,7 @@ fun AppContextMenu(
     onAction: (String) -> Unit
 ) {
     val isSystemApp = isSystemLauncherPackage(app.packageName)
+    val isWidget = app.packageName.startsWith("widget:")
 
     ModalBottomSheet(
         onDismissRequest = onDismiss
@@ -30,22 +31,26 @@ fun AppContextMenu(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
             
-            ContextMenuItem(label = "Open", onClick = { onAction("open"); onDismiss() })
-            if (!isSystemApp) {
-                ContextMenuItem(label = "App Info", onClick = { onAction("info"); onDismiss() })
-                ContextMenuItem(label = "Uninstall", onClick = { onAction("uninstall"); onDismiss() })
+            if (!isWidget) {
+                ContextMenuItem(label = "Open", onClick = { onAction("open"); onDismiss() })
+                if (!isSystemApp) {
+                    ContextMenuItem(label = "App Info", onClick = { onAction("info"); onDismiss() })
+                    ContextMenuItem(label = "Uninstall", onClick = { onAction("uninstall"); onDismiss() })
+                }
             }
             
             if (isOnHome) {
                 ContextMenuItem(label = "Remove from Home", onClick = { onAction("remove_from_home"); onDismiss() })
-            } else {
+            } else if (!isWidget) {
                 ContextMenuItem(label = "Add to Home", onClick = { onAction("add_to_home"); onDismiss() })
             }
 
-            if (isOnDock) {
-                ContextMenuItem(label = "Remove from Dock", onClick = { onAction("remove_from_dock"); onDismiss() })
-            } else {
-                ContextMenuItem(label = "Add to Dock", onClick = { onAction("add_to_dock"); onDismiss() })
+            if (!isWidget) {
+                if (isOnDock) {
+                    ContextMenuItem(label = "Remove from Dock", onClick = { onAction("remove_from_dock"); onDismiss() })
+                } else {
+                    ContextMenuItem(label = "Add to Dock", onClick = { onAction("add_to_dock"); onDismiss() })
+                }
             }
             
             Spacer(modifier = Modifier.height(32.dp))

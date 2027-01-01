@@ -14,12 +14,14 @@ import com.coderGtm.yantra.gui.desktop.controller.HomeLayoutController
 import com.coderGtm.yantra.gui.web.YantraAppResolver
 import com.coderGtm.yantra.ui.components.gui.interaction.calculateGridDropTarget
 import com.coderGtm.yantra.ui.screens.gui.NativeGuiState
+import com.coderGtm.yantra.ui.screens.main.MainActivityUiRefs
 
 @Composable
 fun HomeScreen(
     state: NativeGuiState,
     controller: HomeLayoutController,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    uiRefs: MainActivityUiRefs? = null
 ) {
     val context = LocalContext.current
     val appResolver = remember { YantraAppResolver(context) }
@@ -77,7 +79,8 @@ fun HomeScreen(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    uiRefs = uiRefs
                 )
             }
         }

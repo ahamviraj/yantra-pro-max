@@ -24,6 +24,12 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.core.graphics.drawable.DrawableCompat
 import com.coderGtm.yantra.R
 import com.coderGtm.yantra.interfaces.TerminalGestureListenerCallback
+import com.coderGtm.yantra.plugins.commands.PluginCommandHost
+import com.coderGtm.yantra.plugins.lockscreen.LockscreenHost
+import com.coderGtm.yantra.plugins.manager.PluginPackageImporter
+import com.coderGtm.yantra.plugins.manager.PluginRegistry
+import com.coderGtm.yantra.plugins.runtime.PluginPermissionGate
+import com.coderGtm.yantra.terminal.Terminal
 import com.coderGtm.yantra.terminal.TerminalEditText
 import com.coderGtm.yantra.ui.screens.gui.NativeGuiState
 import java.util.UUID
@@ -117,6 +123,13 @@ class MainActivityUiRefs(
      * State for the Native GUI 2.0
      */
     var nativeGuiState by mutableStateOf<NativeGuiState?>(null)
+
+    var pluginRegistry by mutableStateOf<PluginRegistry?>(null)
+    var pluginPermissionGate by mutableStateOf<PluginPermissionGate?>(null)
+    var pluginCommandHost by mutableStateOf<PluginCommandHost?>(null)
+    var lockscreenHost by mutableStateOf<LockscreenHost?>(null)
+    var pluginPackageImporter by mutableStateOf<PluginPackageImporter?>(null)
+    var terminalProvider: () -> Terminal? = { null }
 
     fun clearTerminalOutput() = terminalOutput.removeAllViews()
 

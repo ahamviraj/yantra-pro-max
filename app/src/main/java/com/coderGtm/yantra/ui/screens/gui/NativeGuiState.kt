@@ -19,6 +19,7 @@ class NativeGuiState(
     var selectedAppForMenu by mutableStateOf<AppInfo?>(null)
     
     var isSettingsOpen by mutableStateOf(false)
+    var isPluginManagerOpen by mutableStateOf(false)
     var currentPage by mutableIntStateOf(0)
     var gridColumns by mutableIntStateOf(4)
     var gridRows by mutableIntStateOf(4)

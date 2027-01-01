@@ -78,4 +78,27 @@ class HomeLayoutControllerTest {
         controller.removeFromDock("pkg.1")
         assertFalse(controller.isOnDock("pkg.1"))
     }
+
+    @Test
+    fun addWidgetToHome_findsNonOverlappingMultiCellSpot() {
+        val page0 = HomePage(0, listOf(HomeItem("pkg.a", 0, 0), HomeItem("pkg.b", 1, 0)))
+        val state = NativeGuiState(HomeLayout(pages = listOf(page0)))
+        val controller = HomeLayoutController(repository, state)
+
+        val added = controller.addWidgetToHome(
+            pluginId = "clock.pack",
+            extensionId = "clock",
+            pageIndex = 0,
+            colSpan = 2,
+            rowSpan = 1,
+            maxColumns = 4,
+            maxRows = 4
+        )
+        assertTrue(added)
+        val widget = state.layout.pages[0].items.first { it.itemType == "widget" }
+        assertEquals(2, widget.column)
+        assertEquals(0, widget.row)
+        assertEquals(2, widget.colSpan)
+        assertEquals(1, widget.rowSpan)
+    }
 }
