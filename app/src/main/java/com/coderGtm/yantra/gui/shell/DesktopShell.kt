@@ -27,6 +27,14 @@ class DesktopShell(
     override fun onBackPressed(): Boolean {
         val state = uiRefs.nativeGuiState ?: return false
         
+        if (state.selectedAppForMenu != null) {
+            state.selectedAppForMenu = null
+            return true
+        }
+        if (state.isSettingsOpen) {
+            state.isSettingsOpen = false
+            return true
+        }
         if (state.isDrawerOpen) {
             state.isDrawerOpen = false
             return true

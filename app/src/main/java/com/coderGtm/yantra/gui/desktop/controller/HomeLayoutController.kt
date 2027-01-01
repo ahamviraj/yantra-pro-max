@@ -9,7 +9,14 @@ class HomeLayoutController(
     private val repository: HomeRepository,
     private val state: NativeGuiState
 ) {
-    fun addOrMoveToHome(packageName: String, pageIndex: Int = 0, column: Int, row: Int) {
+    fun addOrMoveToHome(
+        packageName: String,
+        pageIndex: Int = 0,
+        column: Int,
+        row: Int,
+        maxColumns: Int = 4,
+        maxRows: Int = 4
+    ) {
         val currentLayout = state.layout
         val pages = currentLayout.pages.toMutableList()
         
@@ -18,6 +25,10 @@ class HomeLayoutController(
             pages.add(HomePage(pages.size))
         }
         
+        val clampedCol = column.coerceIn(0, (maxColumns - 1).coerceAtLeast(0))
+        val clampedRow = row.coerceIn(0, (maxRows - 1).coerceAtLeast(0))
+        val existingOnTargetPage = pages[pageIndex].items.firstOrNull { it.packageName == packageName }
+
         // Remove packageName from anywhere in home layout to prevent duplicates
         val cleanedPages = pages.map { page ->
             page.copy(items = page.items.filter { it.packageName != packageName })
@@ -26,20 +37,34 @@ class HomeLayoutController(
         val targetPage = cleanedPages[pageIndex]
         val items = targetPage.items.toMutableList()
         
-        // Handle occupied target cell (relocate occupant to first empty spot)
-        val occupyingIndex = items.indexOfFirst { it.column == column && it.row == row }
+        // Handle occupied target cell (swap if already on this page, else relocate to empty spot)
+        val occupyingIndex = items.indexOfFirst { it.column == clampedCol && it.row == clampedRow }
         if (occupyingIndex != -1) {
             val occupant = items[occupyingIndex]
+            val emptySpot = if (existingOnTargetPage == null) {
+                findFirstEmptySpot(items, maxColumns, maxRows)
+            } else {
+                null
+            }
             items.removeAt(occupyingIndex)
-            val emptySpot = findFirstEmptySpot(items)
-            if (emptySpot != null) {
+            if (existingOnTargetPage != null) {
+                items.add(HomeItem(occupant.packageName, existingOnTargetPage.column, existingOnTargetPage.row))
+            } else if (emptySpot != null) {
                 items.add(HomeItem(occupant.packageName, emptySpot.first, emptySpot.second))
             } else {
-                items.add(occupant)
+                val nextPageIndex = pageIndex + 1
+                while (cleanedPages.size <= nextPageIndex) {
+                    cleanedPages.add(HomePage(cleanedPages.size))
+                }
+                val nextPage = cleanedPages[nextPageIndex]
+                val nextItems = nextPage.items.toMutableList()
+                val nextSpot = findFirstEmptySpot(nextItems, maxColumns, maxRows) ?: Pair(0, 0)
+                nextItems.add(HomeItem(occupant.packageName, nextSpot.first, nextSpot.second))
+                cleanedPages[nextPageIndex] = nextPage.copy(items = nextItems)
             }
         }
         
-        items.add(HomeItem(packageName, column, row))
+        items.add(HomeItem(packageName, clampedCol, clampedRow))
         cleanedPages[pageIndex] = targetPage.copy(items = items)
         
         val newLayout = currentLayout.copy(pages = cleanedPages)
@@ -47,7 +72,14 @@ class HomeLayoutController(
         repository.save(newLayout)
     }
 
-    fun addToHome(packageName: String, pageIndex: Int = 0, column: Int? = null, row: Int? = null) {
+    fun addToHome(
+        packageName: String,
+        pageIndex: Int = 0,
+        column: Int? = null,
+        row: Int? = null,
+        maxColumns: Int = 4,
+        maxRows: Int = 4
+    ) {
         val currentLayout = state.layout
         val pages = currentLayout.pages.toMutableList()
         
@@ -62,13 +94,15 @@ class HomeLayoutController(
         if (items.any { it.packageName == packageName }) return
         
         val (finalCol, finalRow) = if (column != null && row != null) {
-            if (items.any { it.column == column && it.row == row }) {
-                findFirstEmptySpot(items) ?: return // No room
+            val clampedCol = column.coerceIn(0, (maxColumns - 1).coerceAtLeast(0))
+            val clampedRow = row.coerceIn(0, (maxRows - 1).coerceAtLeast(0))
+            if (items.any { it.column == clampedCol && it.row == clampedRow }) {
+                findFirstEmptySpot(items, maxColumns, maxRows) ?: return // No room
             } else {
-                Pair(column, row)
+                Pair(clampedCol, clampedRow)
             }
         } else {
-            findFirstEmptySpot(items) ?: return
+            findFirstEmptySpot(items, maxColumns, maxRows) ?: return
         }
         
         items.add(HomeItem(packageName, finalCol, finalRow))
@@ -79,10 +113,13 @@ class HomeLayoutController(
         repository.save(newLayout)
     }
     
-    private fun findFirstEmptySpot(items: List<HomeItem>): Pair<Int, Int>? {
-        // Search in a 4x7 grid (default adaptive max)
-        for (r in 0 until 7) {
-            for (c in 0 until 6) {
+    private fun findFirstEmptySpot(
+        items: List<HomeItem>,
+        maxColumns: Int = 4,
+        maxRows: Int = 4
+    ): Pair<Int, Int>? {
+        for (r in 0 until maxRows) {
+            for (c in 0 until maxColumns) {
                 if (items.none { it.column == c && it.row == r }) {
                     return Pair(c, r)
                 }

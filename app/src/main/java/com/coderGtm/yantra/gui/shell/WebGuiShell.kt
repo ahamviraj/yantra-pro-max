@@ -95,6 +95,7 @@ class WebGuiShell(
             removeJavascriptInterface("YantraAndroid")
             stopLoading()
             onPause()
+            (parent as? ViewGroup)?.removeView(this)
             destroy()
         }
         webView = null

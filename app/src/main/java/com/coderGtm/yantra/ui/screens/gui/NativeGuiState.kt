@@ -1,6 +1,7 @@
 package com.coderGtm.yantra.ui.screens.gui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -18,7 +19,9 @@ class NativeGuiState(
     var selectedAppForMenu by mutableStateOf<AppInfo?>(null)
     
     var isSettingsOpen by mutableStateOf(false)
-    var currentPage by mutableStateOf(0)
+    var currentPage by mutableIntStateOf(0)
+    var gridColumns by mutableIntStateOf(4)
+    var gridRows by mutableIntStateOf(4)
     
     var dragSession by mutableStateOf<DragSession?>(null)
 

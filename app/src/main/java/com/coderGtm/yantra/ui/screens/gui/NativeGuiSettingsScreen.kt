@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import com.coderGtm.yantra.SYSTEM_PKG_CLI
 import com.coderGtm.yantra.core.runtime.LauncherRuntime
 import com.coderGtm.yantra.gui.desktop.controller.HomeLayoutController
-import com.coderGtm.yantra.gui.desktop.model.HomeLayout
 import com.coderGtm.yantra.gui.desktop.repository.HomeRepository
 import com.coderGtm.yantra.ui.components.containers.SettingsGroup
 import com.coderGtm.yantra.ui.components.containers.SettingsScreen
@@ -60,7 +59,12 @@ fun NativeGuiSettingsScreen(
                         checked = controller.isOnHome(SYSTEM_PKG_CLI),
                         onCheckedChange = { enabled ->
                             if (enabled) {
-                                controller.addToHome(SYSTEM_PKG_CLI)
+                                controller.addToHome(
+                                    SYSTEM_PKG_CLI,
+                                    pageIndex = state.currentPage,
+                                    maxColumns = state.gridColumns,
+                                    maxRows = state.gridRows
+                                )
                             } else {
                                 controller.removeFromHome(SYSTEM_PKG_CLI)
                             }
@@ -86,8 +90,7 @@ fun NativeGuiSettingsScreen(
                     ButtonSetting(
                         title = "Reset Home Layout",
                         onClick = {
-                            state.layout = HomeLayout()
-                            repository.save(state.layout)
+                            state.layout = repository.resetToDefault()
                             onClose()
                         }
                     )

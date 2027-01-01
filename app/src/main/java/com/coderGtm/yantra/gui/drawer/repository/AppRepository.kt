@@ -19,18 +19,13 @@ class AppRepository(
 
         return resolveInfos
             .map {
-
                 AppInfo(
-
                     packageName = it.activityInfo.packageName,
-
                     label = it.loadLabel(context.packageManager).toString(),
-
                     icon = it.loadIcon(context.packageManager)
-
                 )
-
             }
+            .distinctBy { it.packageName }
             .sortedBy {
                 it.label.lowercase()
             }

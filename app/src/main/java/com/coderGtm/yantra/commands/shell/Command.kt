@@ -4,6 +4,7 @@ import com.coderGtm.yantra.activities.MainActivity
 import com.coderGtm.yantra.blueprints.BaseCommand
 import com.coderGtm.yantra.core.runtime.LauncherRuntime
 import com.coderGtm.yantra.gui.package_manager.GuiPackage
+import com.coderGtm.yantra.gui.shell.WebGuiShell
 import com.coderGtm.yantra.models.CommandMetadata
 import com.coderGtm.yantra.terminal.Terminal
 
@@ -119,10 +120,15 @@ class Command(
 
         val imported = guiRegistry()?.get(name)
         if (imported != null) {
-            output(
-                "GUI '${imported.id}' is installed, but its WebView shell runtime is not enabled yet.\nImport completed successfully; runtime hookup is the next step.",
-                terminal.theme.resultTextColor
-            )
+            val activity = terminal.activity as? MainActivity
+            if (activity != null) {
+                activity.registerImportedGuiShell(imported)
+                if (LauncherRuntime.switchShell(imported.id)) {
+                    output("✓ Switched to shell: ${imported.id}")
+                    return
+                }
+            }
+            output("✗ Failed to activate imported GUI '${imported.id}'.", terminal.theme.errorTextColor)
             return
         }
 
@@ -226,21 +232,27 @@ class Command(
     }
 
     private fun reloadCurrentShell() {
-        val current = LauncherRuntime.shellManager.getCurrentShellName()
-        LauncherRuntime.switchShell("cli")
-        LauncherRuntime.switchShell(current)
-        output("✓ Reloaded shell: $current")
+        val currentName = LauncherRuntime.shellManager.getCurrentShellName()
+        val currentShell = LauncherRuntime.currentShell
+        when {
+            currentShell is WebGuiShell -> currentShell.reload()
+            currentName.equals("cli", true) -> terminal.initialize()
+            else -> {
+                LauncherRuntime.switchShell("cli")
+                LauncherRuntime.switchShell(currentName)
+            }
+        }
+        output("✓ Reloaded shell: $currentName")
     }
 
     private fun showConfig() {
         output(
             "SHELL CONFIG\n\n" +
-                    "1. Shell Import\n" +
-                    "2. Wallpaper\n" +
-                    "3. Package Attributes List\n" +
-                    "4. Documentation Link\n" +
-                    "5. Sample GUI.zip Link\n\n" +
-                    "Interactive config UI will be connected here next."
+                    "1. Import GUI Folder : shell import\n" +
+                    "2. Switch Shell      : shell <name>\n" +
+                    "3. Shell Info        : shell -info [name]\n" +
+                    "4. Remove GUI Shell  : shell -remove <name>\n" +
+                    "5. Reload Shell      : shell reload"
         )
     }
 

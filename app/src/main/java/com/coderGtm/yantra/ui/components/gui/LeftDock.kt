@@ -12,11 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.coderGtm.yantra.SYSTEM_PKG_CLI
-import com.coderGtm.yantra.SYSTEM_PKG_SETTINGS
-import com.coderGtm.yantra.core.runtime.LauncherRuntime
-import com.coderGtm.yantra.gui.desktop.model.AppInfo
 import com.coderGtm.yantra.gui.web.YantraAppResolver
+import com.coderGtm.yantra.ui.components.gui.interaction.launchLauncherPackage
+import com.coderGtm.yantra.ui.components.gui.interaction.resolveAppInfoForMenu
 import com.coderGtm.yantra.ui.screens.gui.NativeGuiState
 
 @Composable
@@ -42,32 +40,12 @@ fun LeftDock(
             for (pkg in state.layout.dockPackages) {
                 HomeItemView(
                     packageName = pkg,
-                    onClick = { 
-                        if (pkg == SYSTEM_PKG_CLI) {
-                            LauncherRuntime.switchShell("cli")
-                        } else if (pkg == SYSTEM_PKG_SETTINGS) {
-                            state.isSettingsOpen = true
-                        } else {
-                            appResolver.launch(pkg)
-                        }
+                    onClick = {
+                        launchLauncherPackage(pkg, state, appResolver)
                     },
                     onLongClick = {
-                        runCatching {
-                            val pm = context.packageManager
-                            if (pkg == SYSTEM_PKG_CLI || pkg == SYSTEM_PKG_SETTINGS) {
-                                state.selectedAppForMenu = AppInfo(
-                                    packageName = pkg,
-                                    label = if (pkg == SYSTEM_PKG_CLI) "CLI" else "Settings",
-                                    icon = null
-                                )
-                            } else {
-                                val info = pm.getApplicationInfo(pkg, 0)
-                                state.selectedAppForMenu = AppInfo(
-                                    packageName = pkg,
-                                    label = pm.getApplicationLabel(info).toString(),
-                                    icon = pm.getApplicationIcon(info)
-                                )
-                            }
+                        resolveAppInfoForMenu(context, pkg)?.let {
+                            state.selectedAppForMenu = it
                         }
                     },
                     modifier = Modifier.size(48.dp)

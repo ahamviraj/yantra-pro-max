@@ -28,9 +28,7 @@ class HomeRepository(private val context: Context) {
 
     fun load(): HomeLayout {
         if (!layoutFile.exists()) {
-            val defaultLayout = createDefaultLayout()
-            save(defaultLayout)
-            return defaultLayout
+            return resetToDefault()
         }
         return try {
             json.decodeFromString<HomeLayout>(layoutFile.readText(Charsets.UTF_8))
@@ -38,6 +36,12 @@ class HomeRepository(private val context: Context) {
             e.printStackTrace()
             HomeLayout()
         }
+    }
+
+    fun resetToDefault(): HomeLayout {
+        val defaultLayout = createDefaultLayout()
+        save(defaultLayout)
+        return defaultLayout
     }
 
     private fun createDefaultLayout(): HomeLayout {

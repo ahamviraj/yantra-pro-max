@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.coderGtm.yantra.gui.desktop.model.AppInfo
+import com.coderGtm.yantra.ui.components.gui.interaction.isSystemLauncherPackage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -17,6 +18,8 @@ fun AppContextMenu(
     onDismiss: () -> Unit,
     onAction: (String) -> Unit
 ) {
+    val isSystemApp = isSystemLauncherPackage(app.packageName)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss
     ) {
@@ -28,8 +31,10 @@ fun AppContextMenu(
             )
             
             ContextMenuItem(label = "Open", onClick = { onAction("open"); onDismiss() })
-            ContextMenuItem(label = "App Info", onClick = { onAction("info"); onDismiss() })
-            ContextMenuItem(label = "Uninstall", onClick = { onAction("uninstall"); onDismiss() })
+            if (!isSystemApp) {
+                ContextMenuItem(label = "App Info", onClick = { onAction("info"); onDismiss() })
+                ContextMenuItem(label = "Uninstall", onClick = { onAction("uninstall"); onDismiss() })
+            }
             
             if (isOnHome) {
                 ContextMenuItem(label = "Remove from Home", onClick = { onAction("remove_from_home"); onDismiss() })

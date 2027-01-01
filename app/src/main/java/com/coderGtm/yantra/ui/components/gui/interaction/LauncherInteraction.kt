@@ -21,6 +21,31 @@ data class DragSession(
     val hasMoved: Boolean = false
 )
 
+data class GridDropTarget(
+    val column: Int,
+    val row: Int
+)
+
+/**
+ * Maps a grid-local drop offset into clamped grid cell coordinates.
+ * Returns null when [localOffset] is to the left of the grid (e.g. over the dock)
+ * or when grid dimensions are invalid.
+ */
+fun calculateGridDropTarget(
+    localOffset: Offset,
+    gridWidth: Float,
+    gridHeight: Float,
+    columns: Int,
+    rows: Int
+): GridDropTarget? {
+    if (gridWidth <= 0f || gridHeight <= 0f || columns <= 0 || rows <= 0) return null
+    if (localOffset.x < 0f) return null
+
+    val col = (localOffset.x / (gridWidth / columns)).toInt().coerceIn(0, columns - 1)
+    val row = (localOffset.y / (gridHeight / rows)).toInt().coerceIn(0, rows - 1)
+    return GridDropTarget(column = col, row = row)
+}
+
 suspend fun PointerInputScope.detectLauncherItemGestures(
     onTap: () -> Unit,
     onLongPressWithoutMove: () -> Unit,
@@ -85,10 +110,9 @@ suspend fun PointerInputScope.detectLauncherItemGestures(
 
                 if (!isDragging && totalDistance > touchSlop) {
                     isDragging = true
-                    onDragStart(downPosition)
-                }
-
-                if (isDragging) {
+                    change.consume()
+                    onDragStart(change.position)
+                } else if (isDragging) {
                     change.consume()
                     onDrag(dragDelta)
                 }

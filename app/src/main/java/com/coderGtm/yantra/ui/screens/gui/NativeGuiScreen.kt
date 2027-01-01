@@ -13,14 +13,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.coderGtm.yantra.SYSTEM_PKG_CLI
-import com.coderGtm.yantra.SYSTEM_PKG_SETTINGS
-import com.coderGtm.yantra.core.runtime.LauncherRuntime
 import com.coderGtm.yantra.gui.desktop.controller.HomeLayoutController
 import com.coderGtm.yantra.gui.desktop.repository.HomeRepository
 import com.coderGtm.yantra.gui.web.YantraAppResolver
@@ -29,6 +28,9 @@ import com.coderGtm.yantra.ui.components.gui.HomeScreen
 import com.coderGtm.yantra.ui.components.gui.AppContextMenu
 import com.coderGtm.yantra.ui.components.gui.HomeItemView
 import com.coderGtm.yantra.ui.components.gui.LeftDock
+import com.coderGtm.yantra.ui.components.gui.interaction.calculateGridDropTarget
+import com.coderGtm.yantra.ui.components.gui.interaction.isSystemLauncherPackage
+import com.coderGtm.yantra.ui.components.gui.interaction.launchLauncherPackage
 import com.coderGtm.yantra.ui.screens.main.MainActivityUiRefs
 import kotlin.math.roundToInt
 
@@ -43,6 +45,7 @@ internal fun NativeGuiScreen(uiRefs: MainActivityUiRefs) {
     
     var screenWidth by remember { mutableIntStateOf(0) }
     var screenHeight by remember { mutableIntStateOf(0) }
+    var rootOriginInWindow by remember { mutableStateOf(Offset.Zero) }
 
     Box(
         modifier = Modifier
@@ -50,6 +53,7 @@ internal fun NativeGuiScreen(uiRefs: MainActivityUiRefs) {
             .onGloballyPositioned {
                 screenWidth = it.size.width
                 screenHeight = it.size.height
+                rootOriginInWindow = it.positionInWindow()
             }
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
@@ -71,33 +75,30 @@ internal fun NativeGuiScreen(uiRefs: MainActivityUiRefs) {
             AppDrawer(
                 state = state,
                 onClose = { state.isDrawerOpen = false },
-                onDrop = { pkg, offset ->
+                onDrop = { pkg, windowOffset ->
+                    val localOffset = windowOffset - rootOriginInWindow
                     val dockWidthPx = with(density) { 72.dp.toPx() }
                     
-                    if (offset.x < dockWidthPx) {
+                    if (localOffset.x < dockWidthPx) {
                         controller.addToDock(pkg)
                     } else {
-                        // Adaptive grid logic mirror
-                        val widthDp = with(density) { (screenWidth - dockWidthPx).toDp() }
-                        val heightDp = with(density) { screenHeight.toDp() }
-                        
-                        val cols = when {
-                            widthDp < 400.dp -> 4
-                            widthDp < 600.dp -> 5
-                            else -> 6
+                        val gridTarget = calculateGridDropTarget(
+                            localOffset = Offset(localOffset.x - dockWidthPx, localOffset.y),
+                            gridWidth = screenWidth - dockWidthPx,
+                            gridHeight = screenHeight.toFloat(),
+                            columns = state.gridColumns,
+                            rows = state.gridRows
+                        )
+                        if (gridTarget != null) {
+                            controller.addOrMoveToHome(
+                                pkg,
+                                pageIndex = state.currentPage,
+                                column = gridTarget.column,
+                                row = gridTarget.row,
+                                maxColumns = state.gridColumns,
+                                maxRows = state.gridRows
+                            )
                         }
-                        
-                        val rows = when {
-                            heightDp < 600.dp -> 4
-                            heightDp < 800.dp -> 5
-                            heightDp < 1000.dp -> 6
-                            else -> 7
-                        }
-
-                        val homeX = offset.x - dockWidthPx
-                        val col = (homeX / ((screenWidth - dockWidthPx) / cols)).toInt().coerceIn(0, cols - 1)
-                        val row = (offset.y / (screenHeight / rows)).toInt().coerceIn(0, rows - 1)
-                        controller.addOrMoveToHome(pkg, pageIndex = state.currentPage, column = col, row = row)
                     }
                     state.isDrawerOpen = false
                 }
@@ -105,7 +106,7 @@ internal fun NativeGuiScreen(uiRefs: MainActivityUiRefs) {
         }
         
         state.selectedAppForMenu?.let { app ->
-            val isSystemApp = app.packageName == SYSTEM_PKG_CLI || app.packageName == SYSTEM_PKG_SETTINGS
+            val isSystemApp = isSystemLauncherPackage(app.packageName)
 
             AppContextMenu(
                 app = app,
@@ -114,16 +115,15 @@ internal fun NativeGuiScreen(uiRefs: MainActivityUiRefs) {
                 onDismiss = { state.selectedAppForMenu = null },
                 onAction = { action ->
                     when (action) {
-                        "open" -> {
-                            when (app.packageName) {
-                                SYSTEM_PKG_CLI -> LauncherRuntime.switchShell("cli")
-                                SYSTEM_PKG_SETTINGS -> state.isSettingsOpen = true
-                                else -> appResolver.launch(app.packageName)
-                            }
-                        }
+                        "open" -> launchLauncherPackage(app.packageName, state, appResolver)
                         "info" -> if (!isSystemApp) appResolver.info(app.packageName)
                         "uninstall" -> if (!isSystemApp) appResolver.uninstall(app.packageName)
-                        "add_to_home" -> controller.addToHome(app.packageName)
+                        "add_to_home" -> controller.addToHome(
+                            app.packageName,
+                            pageIndex = state.currentPage,
+                            maxColumns = state.gridColumns,
+                            maxRows = state.gridRows
+                        )
                         "remove_from_home" -> controller.removeFromHome(app.packageName)
                         "add_to_dock" -> controller.addToDock(app.packageName)
                         "remove_from_dock" -> controller.removeFromDock(app.packageName)
@@ -140,13 +140,15 @@ internal fun NativeGuiScreen(uiRefs: MainActivityUiRefs) {
         }
 
         state.draggingPackageName?.let { pkg ->
+            val previewHalfPx = with(density) { 36.dp.toPx() }
             HomeItemView(
                 packageName = pkg,
                 modifier = Modifier
                     .offset {
+                        val localDrag = state.dragOffset - rootOriginInWindow
                         IntOffset(
-                            state.dragOffset.x.roundToInt(),
-                            state.dragOffset.y.roundToInt()
+                            (localDrag.x - previewHalfPx).roundToInt(),
+                            (localDrag.y - previewHalfPx).roundToInt()
                         )
                     }
             )

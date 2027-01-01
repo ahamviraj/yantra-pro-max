@@ -30,12 +30,22 @@ object LauncherRuntime {
     fun unregisterShell(name: String): Boolean {
         if (name.equals("cli", true) || name.equals("gui", true)) return false
         val normalized = name.lowercase()
-        val removed = shells.remove(normalized) != null
-        if (removed && shellManager.getCurrentShellName().equals(normalized, true)) {
-            shellManager.switchShell("cli", shells["cli"] ?: return removed)
-            currentShell = shells["cli"]
+        val removedShell = shells.remove(normalized) ?: return false
+        if (::shellManager.isInitialized && shellManager.getCurrentShellName().equals(normalized, true)) {
+            val cliShell = shells["cli"]
+            if (cliShell != null) {
+                shellManager.switchShell("cli", cliShell)
+                currentShell = cliShell
+            }
         }
-        return removed
+        removedShell.destroy()
+        return true
+    }
+
+    fun destroyAll() {
+        shells.values.forEach { runCatching { it.destroy() } }
+        shells.clear()
+        currentShell = null
     }
 
     fun listShells(): List<String> =

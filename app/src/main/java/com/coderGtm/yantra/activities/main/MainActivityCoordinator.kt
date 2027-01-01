@@ -192,6 +192,7 @@ internal class MainActivityCoordinator(
     fun onDestroy() {
         LocalBroadcastManager.getInstance(activity).unregisterReceiver(termuxCommandResultReceiver)
         terminal.cancelSuggestionScope()
+        LauncherRuntime.destroyAll()
     }
 
     fun onSingleTap() {
@@ -253,8 +254,12 @@ internal class MainActivityCoordinator(
                 callback(GuiPackageImporter.Result(false, errors = listOf("No folder selected.")))
                 return@importGui
             }
-            val result = guiPackageImporter.import(uri)
-            callback(result)
+            Thread {
+                val result = guiPackageImporter.import(uri)
+                activity.runOnUiThread {
+                    callback(result)
+                }
+            }.start()
         }
     }
 

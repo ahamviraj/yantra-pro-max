@@ -105,8 +105,8 @@ fun AppDrawer(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(filteredApps) { app ->
-                        var itemPosition by remember { mutableStateOf(Offset.Zero) }
+                    items(filteredApps, key = { it.packageName }) { app ->
+                        var itemPosition by remember(app.packageName) { mutableStateOf(Offset.Zero) }
                         
                         HomeItemView(
                             packageName = app.packageName,
